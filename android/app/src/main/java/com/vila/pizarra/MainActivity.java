@@ -1,0 +1,102 @@
+package com.vila.pizarra;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+import androidx.webkit.WebViewAssetLoader;
+import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+    private static final int IMPORT_FILE = 20, EXPORT_FILE = 21;
+    private static final String ORIGIN = "appassets.androidplatform.net";
+    private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    private String pendingExport;
+    private void immersive() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        immersive();
+        web = new WebView(this);
+        setContentView(web);
+        web.setBackgroundColor(0xff101d22);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(true);
+        web.getSettings().setSupportZoom(false);
+        web.addJavascriptInterface(new NativeBridge(), "AndroidApp");
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+        web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri=request.getUrl();
+                WebResourceResponse response=loader.shouldInterceptRequest(uri);
+                if(response!=null)return response;
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri=request.getUrl();
+                if("https".equals(uri.getScheme())&&ORIGIN.equals(uri.getHost())&&uri.getPath()!=null&&uri.getPath().startsWith("/assets/"))return false;
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if(fileCallback!=null)fileCallback.onReceiveValue(null);
+                fileCallback=callback;
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"});
+                try { startActivityForResult(intent,IMPORT_FILE); } catch(Exception e) { fileCallback.onReceiveValue(null);fileCallback=null; }
+                return true;
+            }
+        });
+        if(saved!=null)pendingExport=saved.getString("pendingExport");
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    }
+    private class NativeBridge {
+        @JavascriptInterface public void exportTeams(String json) {
+            if(json==null||json.length()>2000000)return;
+            runOnUiThread(()->{
+                pendingExport=json;
+                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_TITLE,"vila-equipos.json");
+                try { startActivityForResult(intent,EXPORT_FILE); }catch(Exception e){Toast.makeText(MainActivity.this,"No se pudo abrir el selector de archivos",Toast.LENGTH_LONG).show();}
+            });
+        }
+    }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport); }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==IMPORT_FILE&&fileCallback!=null){fileCallback.onReceiveValue(resultCode==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);fileCallback=null;}
+        if(requestCode==EXPORT_FILE){
+            if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null&&pendingExport!=null){
+                try(OutputStream stream=getContentResolver().openOutputStream(data.getData())){if(stream==null)throw new Exception();stream.write(pendingExport.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"Equipos exportados",Toast.LENGTH_SHORT).show();}
+                catch(Exception e){Toast.makeText(this,"No se pudieron guardar los equipos",Toast.LENGTH_LONG).show();}
+            }
+            pendingExport=null;
+        }
+        immersive();
+    }
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
+    @Override public void onBackPressed(){web.evaluateJavascript("(function(){var d=document.querySelector('dialog[open]');if(d){d.close();return true}if(document.querySelector('#app.focus')){document.querySelector('#app').classList.remove('focus');return true}return false})()",handled->{if(!"true".equals(handled))new android.app.AlertDialog.Builder(this).setMessage("¿Cerrar la pizarra? Tus equipos quedan guardados.").setPositiveButton("Cerrar",(dialog,which)->finish()).setNegativeButton("Seguir",null).show();});}
+    @Override protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("AndroidApp");web.destroy();}super.onDestroy();}
+}

@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.vila.pizarra'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.vila.pizarra'
+        minSdk 26
+        targetSdk 35
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+    }
+    sourceSets { main { assets.srcDirs = ['src/main/assets'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+tasks.register('copyWebAssets', Copy) {
+    from(rootProject.projectDir.parentFile) { include 'index.html', 'app.js', 'core.js', 'manifest.json', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png' }
+    into 'src/main/assets'
+}
+tasks.named('preBuild').configure { dependsOn 'copyWebAssets' }
