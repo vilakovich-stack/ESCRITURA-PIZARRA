@@ -22,12 +22,52 @@ if(state.mode==='full'){end('');end('translate(400 0) scale(-1 1)');el('path',{d
 el('rect',{x:0,y:0,width:W,height:H,fill:'none',stroke:'#d6f1e8','stroke-width':1.4},svg);let marks=el('g',{id:'marks',fill:'none',stroke:'#ffe89b','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round'},svg);for(let s of strokes)if(s.mode===state.mode)el('path',{d:s.points.map((p,i)=>(i?'L':'M')+p.x*W/100+' '+p.y*H/100).join(' '),...(s.tool==='arrow'?{'marker-end':'url(#head)'}:{})},marks);$('#full').classList.toggle('active',state.mode==='full');$('#half').classList.toggle('active',state.mode==='half')}
 function initial(p){let idx=POS.indexOf(p.slotPos||p.pos);if(idx<0)idx=3;let full={x:[6,22,30,37,30,22,42][idx],y:[50,12,29,50,71,86,64][idx]};if(p.team)full.x=100-full.x;let half=p.pos==='POR'?{x:p.team?91:50,y:p.team?84:9}:{x:[50,12,27,50,73,88,58][idx],y:(p.team?[9,72,78,82,78,72,57]:[9,35,43,48,43,35,29])[idx]};return {full,half}}
 function coords(p){return state.mode==='half'?(p.half||initial(p).half):{x:p.x,y:p.y}}
-function renderPieces(){let box=$('#pieces');box.innerHTML='';let {w,h}=geometry();for(let p of [...state.players.filter(p=>p.active),{id:'ball',...state.ball}]){let ball=p.id==='ball',e=node('div',null,box,'piece '+(ball?'ball':p.team?'b':'a')+(!ball&&p.pos==='POR'?' gk':'')),c=ball?(state.mode==='half'?(p.half||{x:50,y:65}):p):coords(p);e.style.left=((3+c.x*w/100)/(w+6)*100)+'%';e.style.top=((3+c.y*h/100)/(h+6)*100)+'%';node('div',ball?'●':p.num,e,'disc');let name=node('div',ball?'':p.name,e,'name');if(!ball)node('span',p.pos,name,'pos');e.dataset.id=p.id;e.setAttribute('aria-label',ball?'Balón':p.name+' · '+LABEL[p.pos]);e.ondblclick=()=>{if(!ball){side=p.team;filter='all';outgoingId=p.id;openManager('changes')}}}for(let t=0;t<2;t++){let name=db.teams.find(x=>x.id===state.loaded[t])?.name||(t?'Coral':'Blanco');$(t?'#quickCoral':'#quickWhite').textContent=name+' · '+state.players.filter(p=>p.team===t&&p.active).length+' en pista'}}
+function renderPieces(){
+ let box=$('#pieces');box.innerHTML='';let {w,h}=geometry();
+ for(let p of [...state.players.filter(p=>p.active),{id:'ball',...state.ball}]){
+  let ball=p.id==='ball',c=ball?(state.mode==='half'?(p.half||{x:50,y:65}):p):coords(p);
+  let e=node('div',null,box,'piece '+(ball?'ball':p.team?'b':'a')+(!ball&&p.pos==='POR'?' gk':'')+(c.x<12?' edgeLeft':c.x>88?' edgeRight':'')+(c.y>84?' edgeBottom':'')+(drag?.id==p.id?' dragging':''));
+  e.style.left=((3+c.x*w/100)/(w+6)*100)+'%';e.style.top=((3+c.y*h/100)/(h+6)*100)+'%';node('div',ball?'●':p.num,e,'disc');let name=node('div',ball?'':p.name,e,'name');if(!ball)node('span',p.pos,name,'pos');e.dataset.id=p.id;e.setAttribute('aria-label',ball?'Balón':p.name+' · '+LABEL[p.pos]);e.ondblclick=()=>{if(!ball){side=p.team;filter='all';outgoingId=p.id;openManager('changes')}}
+ }
+ renderBench();
+}
+function renderBench(){
+ for(let t=0;t<2;t++){
+  const name=db.teams.find(x=>x.id===state.loaded[t])?.name||(t?'Coral':'Blanco'),players=state.players.filter(p=>p.team===t&&!p.active),button=$(t?'#quickCoral':'#quickWhite');
+  button.textContent=name+' · '+state.players.filter(p=>p.team===t&&p.active).length+' pista · '+players.length+' banquillo';button.title=button.textContent;
+  const track=$(t?'#benchCoral':'#benchWhite'),scroll=track.scrollLeft;track.innerHTML='';
+  if(!players.length)node('p','Arrastra aquí un jugador para hacer un cambio',track,'benchEmpty');
+  for(const p of players){const chip=node('div',null,track,'benchPiece '+(p.team?'b':'a')+(p.pos==='POR'?' gk':'')+(drag?.id===p.id?' inDrag':''));chip.dataset.id=p.id;chip.setAttribute('aria-label',p.name+' · banquillo');chip.title=p.name+' · '+LABEL[p.pos];node('div',p.num,chip,'disc');node('div',p.name,chip,'benchName');chip.ondblclick=()=>{side=t;outgoingId=null;openManager('changes')}}
+  track.scrollLeft=scroll;
+ }
+}
 function render(){renderCourt();renderPieces();persist()}
-function point(e){let r=$('#board').getBoundingClientRect(),{w,h}=geometry();return{x:Math.max(7,Math.min(93,((e.clientX-r.left)/r.width*(w+6)-3)/w*100)),y:Math.max(6,Math.min(88,((e.clientY-r.top)/r.height*(h+6)-3)/h*100))}}
-$('#board').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;let target=e.target.closest('.piece');if(tool==='move'&&!target)return;e.preventDefault();snap();$('#board').setPointerCapture(e.pointerId);if(tool==='move')drag={id:target.dataset.id};else{let s={tool,mode:state.mode,points:[point(e),point(e)]};strokes.push(s);drag={stroke:s};renderCourt()}});
-$('#board').addEventListener('pointermove',e=>{if(!drag)return;let p=point(e);if(drag.stroke){let s=drag.stroke;if(s.tool==='arrow')s.points[1]=p;else s.points.push(p);renderCourt()}else{let item=drag.id==='ball'?state.ball:state.players.find(p=>p.id==drag.id);if(!item)return;if(state.mode==='half')item.half=p;else Object.assign(item,p);renderPieces()}});
-function finish(){if(drag){drag=null;persist()}}$('#board').addEventListener('pointerup',finish);$('#board').addEventListener('pointercancel',finish);
+function point(e){let {w,h}=geometry();return BoardLogic.courtPoint(e.clientX,e.clientY,$('#courtSurface').getBoundingClientRect(),w,h)}
+function isBench(e){return e.clientY>=$('#slotBar').getBoundingClientRect().top}
+function dragGhost(e,item){let ghost=$('#dragGhost');if(!ghost){ghost=node('div',null,document.body,'piece '+(item.team?'b':'a')+(item.pos==='POR'?' gk':''));ghost.id='dragGhost';node('div',item.num,ghost,'disc');node('div',item.name,ghost,'name')}ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px'}
+$('#board').addEventListener('pointerdown',e=>{
+ if(e.target.closest('button'))return;let target=e.target.closest('.piece,.benchPiece');if(tool==='move'&&!target)return;if(tool!=='move'&&e.target.closest('#slotBar'))return;
+ e.preventDefault();snap();$('#board').setPointerCapture(e.pointerId);
+ if(tool==='move'){const item=target.dataset.id==='ball'?state.ball:state.players.find(p=>p.id==target.dataset.id);drag={id:target.dataset.id,fromBench:target.classList.contains('benchPiece'),inBench:isBench(e),moved:false,startX:e.clientX,startY:e.clientY};if(drag.fromBench)dragGhost(e,item)}
+ else{let s={tool,mode:state.mode,points:[point(e),point(e)]};strokes.push(s);drag={stroke:s};renderCourt()}
+});
+$('#board').addEventListener('pointermove',e=>{
+ if(!drag)return;let p=point(e);
+ if(drag.stroke){let s=drag.stroke;if(s.tool==='arrow')s.points[1]=p;else s.points.push(p);renderCourt();return}
+ const item=drag.id==='ball'?state.ball:state.players.find(p=>p.id==drag.id);if(!item)return;
+ drag.inBench=isBench(e);drag.moved=drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5;
+ if(drag.fromBench)dragGhost(e,item);
+ if(!drag.inBench){if(state.mode==='half')item.half=p;else Object.assign(item,p)}
+ renderPieces();document.querySelectorAll('.benchTeam').forEach(team=>team.classList.toggle('dropover',drag.inBench&&drag.id!=='ball'&&Number(team.dataset.bench)===item.team));
+});
+function finish(e){
+ if(!drag)return;const current=drag;
+ if(e?.type==='pointercancel'){const before=history.pop();if(before){const restored=JSON.parse(before);state=restored.state;strokes=restored.strokes}}
+ else if(!current.stroke&&current.id!=='ball'&&current.moved){const p=state.players.find(p=>p.id==current.id);if(p){if(current.inBench)BoardLogic.benchPlayer(p);else BoardLogic.placeOnCourt(p,state.mode,e?point(e):coords(p))}}
+ drag=null;$('#dragGhost')?.remove();document.querySelectorAll('.benchTeam').forEach(team=>team.classList.remove('dropover'));render();
+}
+$('#board').addEventListener('pointerup',finish);$('#board').addEventListener('pointercancel',finish);
+document.querySelectorAll('[data-scroll-bench]').forEach(button=>button.onclick=()=>{const track=$(Number(button.dataset.scrollBench)?'#benchCoral':'#benchWhite');track.scrollLeft=track.scrollLeft+track.clientWidth>=track.scrollWidth-3?0:track.scrollLeft+track.clientWidth*.8});
 for(let b of document.querySelectorAll('[data-tool]'))b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b));$('#board').style.cursor=tool==='move'?'default':'crosshair'};
 for(let mode of ['full','half'])$('#'+mode).onclick=()=>{finish();state.mode=mode;render()};
 $('#clear').onclick=()=>{snap();strokes=strokes.filter(s=>s.mode!==state.mode);renderCourt()};

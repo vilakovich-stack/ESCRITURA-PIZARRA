@@ -1,5 +1,8 @@
 (function(root){
   const api={
+    courtPoint(clientX,clientY,rect,w,h){return {x:Math.max(0,Math.min(100,((clientX-rect.left)/rect.width*(w+6)-3)/w*100)),y:Math.max(0,Math.min(100,((clientY-rect.top)/rect.height*(h+6)-3)/h*100))}},
+    placeOnCourt(player,mode,point){player.active=true;if(mode==='half')player.half={x:point.x,y:point.y};else{player.x=point.x;player.y=point.y}},
+    benchPlayer(player){player.active=false},
     substitute(players,outId,inId){
       const outgoing=players.find(p=>String(p.id)===String(outId));
       const incoming=players.find(p=>String(p.id)===String(inId));

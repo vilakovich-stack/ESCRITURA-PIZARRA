@@ -22,6 +22,7 @@ GitHub Actions publica primero el APK y el paquete de recursos con nombre por ve
 
 - **Equipos y jugadores**: plantillas guardadas con dorsal y posición, importación y exportación JSON.
 - **Importar PDF / CSV**: selecciona un archivo desde Equipos o desde una plantilla, ajusta las columnas del CSV y revisa nombres, dorsales y posiciones antes de añadirlos. Admite encabezados en español e italiano. Omite nombres duplicados. Los PDF deben contener texto seleccionable; no incluye OCR de fotos o escaneos. El lector está incluido en el APK y funciona sin conexión.
+- **Campo y banquillo**: todas las líneas y esquinas son utilizables. Arrastra un jugador desde el campo a la franja de banquillo para sacarlo, o desde el banquillo hasta cualquier punto de pista para que entre. Los suplentes permanecen visibles fuera del terreno; «Más» permite recorrer un banquillo largo. Los nombres se ajustan junto a los bordes. «Deshacer» recupera el movimiento o la entrada/salida anterior.
 - **Cambios**: toca el jugador que sale y el suplente que entra. Se conserva el sitio en ambas vistas y el número de jugadores en pista.
 - **Añadir jugador extra**: registra un jugador directamente en la plantilla y en el banquillo.
 - **Selección rápida**: entrada o salida libre de jugadores, filtro por posición, uno por posición o todos en pista.
