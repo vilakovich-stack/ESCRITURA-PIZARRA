@@ -1,4 +1,4 @@
-const CACHE='vila-board-v7';
+const CACHE='vila-board-v8';
 const ASSETS=['./','./index.html','./app.js','./core.js','./import-core.js','./import-ui.js','./update-ui.js','./web-version.json','./vendor/pdf.min.mjs','./vendor/pdf.worker.min.mjs','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{for(const path of ASSETS){const response=await fetch(new Request(path,{cache:'reload'}));if(!response.ok||response.redirected)throw new Error('Unable to cache app');await cache.put(path,response)}await self.skipWaiting()})));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{await self.clients.claim();for(const key of await caches.keys())if(key.startsWith('vila-board-')&&key!==CACHE)await caches.delete(key)})()));

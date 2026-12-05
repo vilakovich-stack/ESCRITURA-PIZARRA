@@ -1,0 +1,5 @@
+<resources>
+    <string name="pen_actions_title">Pizarra Vila · Lápiz</string>
+    <string name="pen_erase">Activar borrador</string>
+    <string name="pen_toggle">Activar o desactivar escritura</string>
+</resources>

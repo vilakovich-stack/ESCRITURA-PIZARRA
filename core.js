@@ -1,5 +1,13 @@
 (function(root){
+  const copy=value=>JSON.parse(JSON.stringify(value));
+  const distance=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)};
+  const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  function segmentDistance(a,b,c,d){const ac=cross(a,b,c),ad=cross(a,b,d),ca=cross(c,d,a),cb=cross(c,d,b);if(ac*ad<=0&&ca*cb<=0&&Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x))<=Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))&&Math.max(Math.min(a.y,b.y),Math.min(c.y,d.y))<=Math.min(Math.max(a.y,b.y),Math.max(c.y,d.y)))return 0;return Math.min(distance(a,c,d),distance(b,c,d),distance(c,a,b),distance(d,a,b))}
   const api={
+    captureStart(state){return {loaded:copy(state.loaded),players:state.players.map(p=>{const out={id:p.id,sourceId:p.sourceId,team:p.team,active:p.active,x:p.x,y:p.y};if(p.half)out.half=copy(p.half);if(p.slotPos)out.slotPos=p.slotPos;return out}),ball:copy(state.ball)}},
+    restoreStart(state,saved){if(!saved||JSON.stringify(saved.loaded)!==JSON.stringify(state.loaded))return false;const match=p=>saved.players.find(s=>s.team===p.team&&(s.id===p.id||(s.sourceId&&s.sourceId===p.sourceId)));if(!state.players.some(match))return false;for(const p of state.players){const s=match(p);if(!s){p.active=false;continue}p.active=s.active;if(s.slotPos)p.slotPos=s.slotPos;else delete p.slotPos;if(state.mode==='half'){if(s.half)p.half=copy(s.half)}else{p.x=s.x;p.y=s.y}}if(state.mode==='half'){if(saved.ball.half)state.ball.half=copy(saved.ball.half)}else{state.ball.x=saved.ball.x;state.ball.y=saved.ball.y}return true},
+    eraseStrokes(strokes,mode,from,to,rx,ry){const scale=p=>({x:p.x/rx,y:p.y/ry}),a=scale(from),b=scale(to);return strokes.filter(s=>{if(s.mode!==mode||!s.points.length)return true;for(let i=0;i<s.points.length;i++){const c=scale(s.points[i]),d=scale(s.points[Math.min(i+1,s.points.length-1)]);if(segmentDistance(a,b,c,d)<=1)return false}return true})},
+    clickGesture(single,double,schedule=setTimeout,cancel=clearTimeout){let timer=null;return {press(){if(timer!==null){cancel(timer);timer=null;double()}else timer=schedule(()=>{timer=null;single()},320)},reset(){if(timer!==null)cancel(timer);timer=null}}},
     courtPoint(clientX,clientY,rect,w,h){return {x:Math.max(0,Math.min(100,((clientX-rect.left)/rect.width*(w+6)-3)/w*100)),y:Math.max(0,Math.min(100,((clientY-rect.top)/rect.height*(h+6)-3)/h*100))}},
     placeOnCourt(player,mode,point){player.active=true;if(mode==='half')player.half={x:point.x,y:point.y};else{player.x=point.x;player.y=point.y}},
     benchPlayer(player){player.active=false},

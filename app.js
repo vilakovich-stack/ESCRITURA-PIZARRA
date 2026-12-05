@@ -19,7 +19,7 @@ function geometry(){return state.mode==='full'?{w:400,h:200}:{w:200,h:120}}
 function renderCourt(){let svg=$('#court');svg.innerHTML='';let {w:W,h:H}=geometry();svg.setAttribute('viewBox',`-3 -3 ${W+6} ${H+6}`);let defs=el('defs',{},svg),m=el('marker',{id:'head',markerWidth:7,markerHeight:7,refX:5,refY:3,orient:'auto',markerUnits:'strokeWidth'},defs);el('path',{d:'M0 0L6 3L0 6',fill:'#ffe89b'},m);el('rect',{x:0,y:0,width:W,height:H,fill:'#237a75'},svg);for(let x=0;x<W;x+=40)el('rect',{x,y:0,width:20,height:H,fill:'#ffffff',opacity:'.018'},svg);let g=el('g',{fill:'none',stroke:'#d6f1e8','stroke-width':1.2},svg);
 function end(transform){let a=el('g',{transform},g);el('path',{d:'M0 25 A60 60 0 0 1 60 85 L60 115 A60 60 0 0 1 0 175',fill:'#155c60'},a);el('path',{d:'M0 -5 A90 90 0 0 1 90 85 L90 115 A90 90 0 0 1 0 205','stroke-dasharray':'5 5'},a);el('path',{d:'M70 95V105 M40 97.5V102.5'},a);el('rect',{x:-2,y:85,width:3,height:30,fill:'#f7f5e9',stroke:'#fff'},a);for(let y=85;y<115;y+=6)el('rect',{x:-2,y,width:3,height:3,fill:'#ef6c59',stroke:'none'},a)}
 if(state.mode==='full'){end('');end('translate(400 0) scale(-1 1)');el('path',{d:'M200 0V200'},g);el('circle',{cx:200,cy:100,r:20},g)}else{end('translate(200 0) rotate(90)')}
-el('rect',{x:0,y:0,width:W,height:H,fill:'none',stroke:'#d6f1e8','stroke-width':1.4},svg);let marks=el('g',{id:'marks',fill:'none',stroke:'#ffe89b','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round'},svg);for(let s of strokes)if(s.mode===state.mode)el('path',{d:s.points.map((p,i)=>(i?'L':'M')+p.x*W/100+' '+p.y*H/100).join(' '),...(s.tool==='arrow'?{'marker-end':'url(#head)'}:{})},marks);$('#full').classList.toggle('active',state.mode==='full');$('#half').classList.toggle('active',state.mode==='half')}
+el('rect',{x:0,y:0,width:W,height:H,fill:'none',stroke:'#d6f1e8','stroke-width':1.4},svg);let marks=el('g',{id:'marks',fill:'none',stroke:'#ffe89b','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round'},svg);for(let s of strokes)if(s.mode===state.mode)el('path',{d:s.points.map((p,i)=>(i?'L':'M')+p.x*W/100+' '+p.y*H/100).join(' '),...(s.tool==='arrow'?{'marker-end':'url(#head)'}:{})},marks);$('#full').classList.toggle('active',state.mode==='full');$('#half').classList.toggle('active',state.mode==='half');$('#restoreStart').disabled=!state.starts?.[state.mode]}
 function initial(p){let idx=POS.indexOf(p.slotPos||p.pos);if(idx<0)idx=3;let full={x:[6,22,30,37,30,22,42][idx],y:[50,12,29,50,71,86,64][idx]};if(p.team)full.x=100-full.x;let half=p.pos==='POR'?{x:p.team?91:50,y:p.team?84:9}:{x:[50,12,27,50,73,88,58][idx],y:(p.team?[9,72,78,82,78,72,57]:[9,35,43,48,43,35,29])[idx]};return {full,half}}
 function coords(p){return state.mode==='half'?(p.half||initial(p).half):{x:p.x,y:p.y}}
 function renderPieces(){
@@ -46,13 +46,15 @@ function point(e){let {w,h}=geometry();return BoardLogic.courtPoint(e.clientX,e.
 function isBench(e){return e.clientY>=$('#slotBar').getBoundingClientRect().top}
 function dragGhost(e,item){let ghost=$('#dragGhost');if(!ghost){ghost=node('div',null,document.body,'piece '+(item.team?'b':'a')+(item.pos==='POR'?' gk':''));ghost.id='dragGhost';node('div',item.num,ghost,'disc');node('div',item.name,ghost,'name')}ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px'}
 $('#board').addEventListener('pointerdown',e=>{
+ if(e.pointerType==='pen'&&e.button===2&&e.pressure===0)return;
  if(e.target.closest('button'))return;let target=e.target.closest('.piece,.benchPiece');if(tool==='move'&&!target)return;if(tool!=='move'&&e.target.closest('#slotBar'))return;
  e.preventDefault();snap();$('#board').setPointerCapture(e.pointerId);
+ if(tool==='erase'){const p=point(e);drag={eraser:true,previous:p};eraseAt(p,p,e);return}
  if(tool==='move'){const item=target.dataset.id==='ball'?state.ball:state.players.find(p=>p.id==target.dataset.id);drag={id:target.dataset.id,fromBench:target.classList.contains('benchPiece'),inBench:isBench(e),moved:false,startX:e.clientX,startY:e.clientY};if(drag.fromBench)dragGhost(e,item)}
  else{let s={tool,mode:state.mode,points:[point(e),point(e)]};strokes.push(s);drag={stroke:s};renderCourt()}
 });
 $('#board').addEventListener('pointermove',e=>{
- if(!drag)return;let p=point(e);
+ if(!drag)return;let p=point(e);if(drag.eraser){eraseAt(drag.previous,p,e);drag.previous=p;return}
  if(drag.stroke){let s=drag.stroke;if(s.tool==='arrow')s.points[1]=p;else s.points.push(p);renderCourt();return}
  const item=drag.id==='ball'?state.ball:state.players.find(p=>p.id==drag.id);if(!item)return;
  drag.inBench=isBench(e);drag.moved=drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5;if(!drag.moved)return;
@@ -63,13 +65,17 @@ $('#board').addEventListener('pointermove',e=>{
 function finish(e){
  if(!drag)return;const current=drag;
  if(e?.type==='pointercancel'){const before=history.pop();if(before){const restored=JSON.parse(before);state=restored.state;strokes=restored.strokes}}
- else if(!current.stroke&&current.id!=='ball'&&current.moved){const p=state.players.find(p=>p.id==current.id);if(p){if(current.inBench)BoardLogic.benchPlayer(p);else BoardLogic.placeOnCourt(p,state.mode,e?point(e):coords(p))}}
- drag=null;$('#dragGhost')?.remove();document.querySelectorAll('.benchTeam').forEach(team=>team.classList.remove('dropover'));if(current.moved||current.stroke||e?.type==='pointercancel')render();else persist();
- if(!current.stroke&&!current.moved&&e?.type==='pointerup'&&current.id!=='ball'){const now=performance.now();if(lastTap.id===current.id&&now-lastTap.time<400){const p=state.players.find(p=>p.id==current.id);if(p){side=p.team;filter='all';outgoingId=p.active?p.id:null;openManager('changes')}lastTap={id:null,time:0}}else lastTap={id:current.id,time:now}}
+ else if(!current.eraser&&!current.stroke&&current.id!=='ball'&&current.moved){const p=state.players.find(p=>p.id==current.id);if(p){if(current.inBench)BoardLogic.benchPlayer(p);else BoardLogic.placeOnCourt(p,state.mode,e?point(e):coords(p))}}
+ drag=null;$('#dragGhost')?.remove();$('#eraserCursor')?.remove();document.querySelectorAll('.benchTeam').forEach(team=>team.classList.remove('dropover'));if(current.moved||current.stroke||current.eraser||e?.type==='pointercancel')render();else persist();
+ if(!current.eraser&&!current.stroke&&!current.moved&&e?.type==='pointerup'&&current.id!=='ball'){const now=performance.now();if(lastTap.id===current.id&&now-lastTap.time<400){const p=state.players.find(p=>p.id==current.id);if(p){side=p.team;filter='all';outgoingId=p.active?p.id:null;openManager('changes')}lastTap={id:null,time:0}}else lastTap={id:current.id,time:now}}
 }
 $('#board').addEventListener('pointerup',finish);$('#board').addEventListener('pointercancel',finish);
 document.querySelectorAll('[data-scroll-bench]').forEach(button=>button.onclick=()=>{const track=$(Number(button.dataset.scrollBench)?'#benchCoral':'#benchWhite');track.scrollLeft=track.scrollLeft+track.clientWidth>=track.scrollWidth-3?0:track.scrollLeft+track.clientWidth*.8});
-for(let b of document.querySelectorAll('[data-tool]'))b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b));$('#board').style.cursor=tool==='move'?'default':'crosshair'};
+function setTool(value,notify=false){if(drag)finish();tool=value;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x.dataset.tool===value));$('#board').style.cursor=value==='move'?'default':value==='erase'?'cell':'crosshair';const label={move:'Mover',pen:'Escribir',arrow:'Flecha',erase:'Borrador'}[value];$('#toolBadge').textContent=label;$('#toolBadge').className=value==='pen'?'writing':value==='erase'?'erasing':'';if(value!=='erase')$('#eraserCursor')?.remove();if(notify)toast(label)}
+function eraseAt(from,to,event){const r=$('#courtSurface').getBoundingClientRect(),{w,h}=geometry();strokes=BoardLogic.eraseStrokes(strokes,state.mode,from,to,18/r.width*(w+6)/w*100,18/r.height*(h+6)/h*100);renderCourt();let c=$('#eraserCursor');if(!c){c=node('div',null,document.body);c.id='eraserCursor'}c.style.left=event.clientX+'px';c.style.top=event.clientY+'px'}
+for(let b of document.querySelectorAll('[data-tool]'))b.onclick=()=>setTool(b.dataset.tool);
+$('#saveStart').onclick=()=>{finish();snap();for(const p of state.players)if(!p.half)p.half=initial(p).half;if(!state.ball.half)state.ball.half={x:50,y:65};state.starts??={};state.starts[state.mode]=BoardLogic.captureStart(state);render();toast('Inicio de '+(state.mode==='half'?'medio campo':'campo completo')+' guardado')};
+$('#restoreStart').onclick=()=>{finish();const saved=state.starts?.[state.mode];if(!saved){toast('Primero guarda la formación inicial.');return}snap();if(BoardLogic.restoreStart(state,saved)){render();toast('Formación inicial restablecida')}else{history.pop();toast('La formación guardada pertenece a otros equipos. Guarda un nuevo inicio.')}};
 for(let mode of ['full','half'])$('#'+mode).onclick=()=>{finish();state.mode=mode;render()};
 $('#clear').onclick=()=>{snap();strokes=strokes.filter(s=>s.mode!==state.mode);renderCourt()};
 $('#undo').onclick=()=>{let h=history.pop();if(h){let v=JSON.parse(h);state=v.state;strokes=v.strokes;render()}};
@@ -107,3 +113,14 @@ function showAddPlayer(root){
 }
 for(const [id,system] of [['def60','6:0'],['def51','5:1']])$('#'+id).onclick=()=>{snap();BoardLogic.formation(state.players,side,system);render();toast('Defensa '+system+' · '+(side?'Coral':'Blanco'))};
 $('#mirror').onclick=()=>{snap();BoardLogic.mirror(state.players,state.ball,state.mode);render()};
+
+let penSignalCount=0,penPressed=false;
+const penGestures=BoardLogic.clickGesture(()=>penAction('single'),()=>penAction('double'));
+function penAction(action){if(document.querySelector('dialog[open]:not(#penDialog)'))return;penSignalCount++;$('#penSignal').textContent='Detectado: '+(action==='double'?'doble pulsación':'una pulsación')+' · '+penSignalCount+' acciones';if(action==='single')setTool('erase',true);else setTool(tool==='pen'?'move':'pen',true)}
+window.pizarraStylus=action=>{if(action==='press')penGestures.press();else{penGestures.reset();penAction(action)}};
+const nativePen=!!window.AndroidApp?.hasStylusButtons?.();
+function webPenButton(e){if(nativePen||e.pointerType!=='pen')return;const pressed=!!(e.buttons&2);if(pressed&&!penPressed)penGestures.press();penPressed=pressed}
+for(const name of ['pointermove','pointerdown','pointerup'])document.addEventListener(name,webPenButton,true);
+document.addEventListener('contextmenu',e=>{if(e.pointerType==='pen'||penPressed)e.preventDefault()});
+$('#penHelp').onclick=()=>{$('#penCompatibility').textContent=nativePen?'Detección Android activada. La recepción del botón depende del lápiz y de los ajustes de la tablet.':'Si el botón no se detecta, instala el APK Android más reciente. Los botones de pantalla también permiten escribir y borrar.';$('#penDialog').showModal()};
+$('#closePen').onclick=()=>$('#penDialog').close();$('#testPenSingle').onclick=()=>window.pizarraStylus('single');$('#testPenDouble').onclick=()=>window.pizarraStylus('double');

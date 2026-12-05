@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<remote-actions version="1.2" actionset_label="@string/pen_actions_title">
+    <action id="erase" label="@string/pen_erase" priority="1" trigger_key="PAGE_DOWN" repeatable="false">
+        <preference name="gesture" value="click"/>
+        <preference name="button_only" value="true"/>
+    </action>
+    <action id="toggle_write" label="@string/pen_toggle" priority="2" trigger_key="PAGE_UP" repeatable="false">
+        <preference name="gesture" value="double_click"/>
+        <preference name="button_only" value="true"/>
+    </action>
+</remote-actions>
