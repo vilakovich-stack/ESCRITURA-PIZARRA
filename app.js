@@ -116,7 +116,7 @@ $('#mirror').onclick=()=>{snap();BoardLogic.mirror(state.players,state.ball,stat
 
 let penSignalCount=0,penPressed=false;
 const penGestures=BoardLogic.clickGesture(()=>penAction('single'),()=>penAction('double'));
-function penAction(action){if(document.querySelector('dialog[open]:not(#penDialog)'))return;penSignalCount++;$('#penSignal').textContent='Detectado: '+(action==='double'?'doble pulsación':'una pulsación')+' · '+penSignalCount+' acciones';if(action==='single')setTool('erase',true);else setTool(tool==='pen'?'move':'pen',true)}
+function penAction(action){if(document.querySelector('dialog[open]:not(#penDialog)'))return;penSignalCount++;$('#penSignal').textContent='Detectado: '+(action==='double'?'doble pulsación':'una pulsación')+' · '+penSignalCount+' acciones';setTool(action==='single'?'pen':'move',true)}
 window.pizarraStylus=action=>{if(action==='press')penGestures.press();else{penGestures.reset();penAction(action)}};
 const nativePen=!!window.AndroidApp?.hasStylusButtons?.();
 function webPenButton(e){if(nativePen||e.pointerType!=='pen')return;const pressed=!!(e.buttons&2);if(pressed&&!penPressed)penGestures.press();penPressed=pressed}
