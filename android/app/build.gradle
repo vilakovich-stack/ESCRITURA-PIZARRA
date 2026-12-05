@@ -4,7 +4,7 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.vila.pizarra'
-        buildConfigField 'int', 'UPDATE_API', '2'
+        buildConfigField 'int', 'UPDATE_API', '3'
         minSdk 26
         targetSdk 35
         versionCode = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')

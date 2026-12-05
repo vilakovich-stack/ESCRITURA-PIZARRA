@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.MotionEvent;
 import android.view.KeyEvent;
 import android.view.InputDevice;
-import android.os.SystemClock;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -31,7 +30,6 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private String pendingExport;
     private final StylusButtonState stylusButton=new StylusButtonState();
-    private long lastStylusPulse=-1000;
     private void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
@@ -85,14 +83,14 @@ public class MainActivity extends Activity {
         updates.check();
     }
     private void penCommand(String command){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.pizarraStylus&&window.pizarraStylus('"+command+"')",null);}
-    private void rawPenPress(){long now=SystemClock.uptimeMillis();if(now-lastStylusPulse<70)return;lastStylusPulse=now;penCommand("press");}
+    private void penButtonChanged(boolean pressed){boolean wasDown=stylusButton.isDown();boolean rising=stylusButton.update(pressed);if(rising)penCommand("down");else if(wasDown&&!pressed)penCommand("up");}
     private boolean processStylus(MotionEvent event){
         if(event.getPointerCount()==0)return false;int type=event.getToolType(0);
         if(type!=MotionEvent.TOOL_TYPE_STYLUS&&type!=MotionEvent.TOOL_TYPE_ERASER&&!event.isFromSource(InputDevice.SOURCE_STYLUS))return false;
         int action=event.getActionMasked();boolean pressed=(event.getButtonState()&(MotionEvent.BUTTON_STYLUS_PRIMARY|MotionEvent.BUTTON_STYLUS_SECONDARY|MotionEvent.BUTTON_SECONDARY))!=0;
         if(action==MotionEvent.ACTION_BUTTON_PRESS)pressed=true;
         if(action==MotionEvent.ACTION_BUTTON_RELEASE||action==MotionEvent.ACTION_CANCEL)pressed=false;
-        if(stylusButton.update(pressed))rawPenPress();
+        penButtonChanged(pressed);
         return action==MotionEvent.ACTION_BUTTON_PRESS||action==MotionEvent.ACTION_BUTTON_RELEASE;
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event){if(processStylus(event))return true;return super.dispatchGenericMotionEvent(event);}
@@ -100,7 +98,7 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         int code=event.getKeyCode();
         if(code==KeyEvent.KEYCODE_PAGE_DOWN||code==KeyEvent.KEYCODE_PAGE_UP){if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)penCommand(code==KeyEvent.KEYCODE_PAGE_DOWN?"single":"double");return true;}
-        if(code==KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY||code==KeyEvent.KEYCODE_STYLUS_BUTTON_SECONDARY||(code==KeyEvent.KEYCODE_BACK&&event.isFromSource(InputDevice.SOURCE_STYLUS))){if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)rawPenPress();return true;}
+        if(code==KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY||code==KeyEvent.KEYCODE_STYLUS_BUTTON_SECONDARY||(code==KeyEvent.KEYCODE_BACK&&event.isFromSource(InputDevice.SOURCE_STYLUS))){if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)penButtonChanged(true);else if(event.getAction()==KeyEvent.ACTION_UP)penButtonChanged(false);return true;}
         return super.dispatchKeyEvent(event);
     }
     private class NativeBridge {
@@ -135,7 +133,7 @@ public class MainActivity extends Activity {
         }
         immersive();
     }
-    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();else{stylusButton.update(false);penCommand("cancel");}}
     @Override public void onBackPressed(){web.evaluateJavascript("(function(){var d=document.querySelector('dialog[open]');if(d){d.close();return true}if(document.querySelector('#app.focus')){document.querySelector('#app').classList.remove('focus');return true}return false})()",handled->{if(!"true".equals(handled))new android.app.AlertDialog.Builder(this).setMessage("¿Cerrar la pizarra? Tus equipos quedan guardados.").setPositiveButton("Cerrar",(dialog,which)->finish()).setNegativeButton("Seguir",null).show();});}
     @Override protected void onDestroy(){if(updates!=null)updates.close();if(web!=null){web.removeJavascriptInterface("AndroidApp");web.destroy();}super.onDestroy();}
 }

@@ -54,7 +54,7 @@ $('#board').addEventListener('pointerdown',e=>{
  else{let s={tool,mode:state.mode,points:[point(e),point(e)]};strokes.push(s);drag={stroke:s};renderCourt()}
 });
 $('#board').addEventListener('pointermove',e=>{
- if(!drag)return;let p=point(e);if(drag.eraser){eraseAt(drag.previous,p,e);drag.previous=p;return}
+ if(!drag&&tool==='erase'&&heldPenTool!==null&&e.pointerType==='pen'&&(e.buttons&1)){snap();drag={eraser:true,previous:point(e)}}if(!drag)return;let p=point(e);if(drag.eraser){eraseAt(drag.previous,p,e);drag.previous=p;return}
  if(drag.stroke){let s=drag.stroke;if(s.tool==='arrow')s.points[1]=p;else s.points.push(p);renderCourt();return}
  const item=drag.id==='ball'?state.ball:state.players.find(p=>p.id==drag.id);if(!item)return;
  drag.inBench=isBench(e);drag.moved=drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5;if(!drag.moved)return;
@@ -114,13 +114,24 @@ function showAddPlayer(root){
 for(const [id,system] of [['def60','6:0'],['def51','5:1']])$('#'+id).onclick=()=>{snap();BoardLogic.formation(state.players,side,system);render();toast('Defensa '+system+' · '+(side?'Coral':'Blanco'))};
 $('#mirror').onclick=()=>{snap();BoardLogic.mirror(state.players,state.ball,state.mode);render()};
 
-let penSignalCount=0,penPressed=false;
-const penGestures=BoardLogic.clickGesture(()=>penAction('single'),()=>penAction('double'));
-function penAction(action){if(document.querySelector('dialog[open]:not(#penDialog)'))return;penSignalCount++;$('#penSignal').textContent='Detectado: '+(action==='double'?'doble pulsación':'una pulsación')+' · '+penSignalCount+' acciones';setTool(action==='single'?'pen':'move',true)}
-window.pizarraStylus=action=>{if(action==='press')penGestures.press();else{penGestures.reset();penAction(action)}};
+let penSignalCount=0,penPressed=false,heldPenTool=null;
+const penGestures=BoardLogic.penButtonGestures(penAction);
+const legacyPenClicks=BoardLogic.clickGesture(()=>penAction('single'),()=>penAction('double'));
+function penAction(action){
+ if(action==='holdEnd'){if(heldPenTool!==null){const previous=heldPenTool;heldPenTool=null;setTool(previous,true)}$('#penSignal').textContent='Botón soltado · modo anterior recuperado';return}
+ if(document.querySelector('dialog[open]:not(#penDialog)'))return;
+ penSignalCount++;const labels={single:'una pulsación · escribir',double:'doble pulsación · mover',holdStart:'botón mantenido · borrar'};
+ $('#penSignal').textContent='Detectado: '+labels[action]+' · '+penSignalCount+' acciones';
+ if(action==='holdStart'){if(heldPenTool===null)heldPenTool=tool;setTool('erase',true)}else setTool(action==='single'?'pen':'move',true);
+}
+window.pizarraStylus=action=>{if(action==='down')penGestures.down();else if(action==='up')penGestures.up();else if(action==='cancel'){penGestures.reset();legacyPenClicks.reset();penPressed=false}else if(action==='press')legacyPenClicks.press();else{penGestures.reset();legacyPenClicks.reset();penAction(action)}};
 const nativePen=!!window.AndroidApp?.hasStylusButtons?.();
-function webPenButton(e){if(nativePen||e.pointerType!=='pen')return;const pressed=!!(e.buttons&2);if(pressed&&!penPressed)penGestures.press();penPressed=pressed}
+function webPenButton(e){if(nativePen||e.pointerType!=='pen')return;const pressed=!!(e.buttons&2);if(pressed&&!penPressed)penGestures.down();else if(!pressed&&penPressed)penGestures.up();penPressed=pressed}
 for(const name of ['pointermove','pointerdown','pointerup'])document.addEventListener(name,webPenButton,true);
+document.addEventListener('pointercancel',e=>{if(e.pointerType==='pen')window.pizarraStylus('cancel')},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window.pizarraStylus('cancel')});
 document.addEventListener('contextmenu',e=>{if(e.pointerType==='pen'||penPressed)e.preventDefault()});
-$('#penHelp').onclick=()=>{$('#penCompatibility').textContent=nativePen?'Detección Android activada. La recepción del botón depende del lápiz y de los ajustes de la tablet.':'Si el botón no se detecta, instala el APK Android más reciente. Los botones de pantalla también permiten escribir y borrar.';$('#penDialog').showModal()};
-$('#closePen').onclick=()=>$('#penDialog').close();$('#testPenSingle').onclick=()=>window.pizarraStylus('single');$('#testPenDouble').onclick=()=>window.pizarraStylus('double');
+$('#penHelp').onclick=()=>{$('#penCompatibility').textContent=nativePen?'Mantén el botón medio segundo, con el lápiz cerca de la pantalla, y pasa la punta por los trazos. Al soltar vuelves al modo anterior. La recepción depende del lápiz y de los ajustes de la tablet.':'Si el botón no se detecta, instala el APK Android más reciente. Los botones de pantalla también permiten escribir y borrar.';$('#penDialog').showModal()};
+$('#closePen').onclick=()=>{window.pizarraStylus('cancel');$('#penDialog').close()};$('#testPenSingle').onclick=()=>window.pizarraStylus('single');$('#testPenDouble').onclick=()=>window.pizarraStylus('double');
+$('#testPenHold').onpointerdown=e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);window.pizarraStylus('down')};
+$('#testPenHold').onpointerup=()=>window.pizarraStylus('up');$('#testPenHold').onpointercancel=()=>window.pizarraStylus('cancel');
