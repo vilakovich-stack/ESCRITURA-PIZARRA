@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg',KEY='vila-match-board-v1',DBKEY='vila-teams-v1';
 const POS=['POR','EI','LI','C','LD','ED','PIV'],LABEL={POR:'Portero',EI:'Extremo izquierdo',LI:'Lateral izquierdo',C:'Central',LD:'Lateral derecho',ED:'Extremo derecho',PIV:'Pivote'};
-let tool='move',drag=null,strokes=[],history=[],tabName='teams',editing=null,side=0,filter='all',outgoingId=null;
+let tool='move',drag=null,strokes=[],history=[],tabName='teams',editing=null,side=0,filter='all',outgoingId=null,lastTap={id:null,time:0};
 let state={mode:'full',players:[],ball:{x:50,y:50},loaded:[null,null]};
 for(let t=0;t<2;t++)for(let i=0;i<7;i++)state.players.push({id:t*7+i,team:t,num:i+1,name:i===0?'Portero':`Jugador ${i+1}`,pos:POS[i],active:true,x:t?100-[6,22,30,37,30,22,42][i]:[6,22,30,37,30,22,42][i],y:[50,12,29,50,71,86,64][i]});
 try{let saved=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(saved?.players))state=saved}catch{}
@@ -27,7 +27,7 @@ function renderPieces(){
  for(let p of [...state.players.filter(p=>p.active),{id:'ball',...state.ball}]){
   let ball=p.id==='ball',c=ball?(state.mode==='half'?(p.half||{x:50,y:65}):p):coords(p);
   let e=node('div',null,box,'piece '+(ball?'ball':p.team?'b':'a')+(!ball&&p.pos==='POR'?' gk':'')+(c.x<12?' edgeLeft':c.x>88?' edgeRight':'')+(c.y>84?' edgeBottom':'')+(drag?.id==p.id?' dragging':''));
-  e.style.left=((3+c.x*w/100)/(w+6)*100)+'%';e.style.top=((3+c.y*h/100)/(h+6)*100)+'%';node('div',ball?'●':p.num,e,'disc');let name=node('div',ball?'':p.name,e,'name');if(!ball)node('span',p.pos,name,'pos');e.dataset.id=p.id;e.setAttribute('aria-label',ball?'Balón':p.name+' · '+LABEL[p.pos]);e.ondblclick=()=>{if(!ball){side=p.team;filter='all';outgoingId=p.id;openManager('changes')}}
+  e.style.left=((3+c.x*w/100)/(w+6)*100)+'%';e.style.top=((3+c.y*h/100)/(h+6)*100)+'%';node('div',ball?'●':p.num,e,'disc');let name=node('div',ball?'':p.name,e,'name');if(!ball)node('span',p.pos,name,'pos');e.dataset.id=p.id;e.setAttribute('aria-label',ball?'Balón':p.name+' · '+LABEL[p.pos]);
  }
  renderBench();
 }
@@ -37,7 +37,7 @@ function renderBench(){
   button.textContent=name+' · '+state.players.filter(p=>p.team===t&&p.active).length+' pista · '+players.length+' banquillo';button.title=button.textContent;
   const track=$(t?'#benchCoral':'#benchWhite'),scroll=track.scrollLeft;track.innerHTML='';
   if(!players.length)node('p','Arrastra aquí un jugador para hacer un cambio',track,'benchEmpty');
-  for(const p of players){const chip=node('div',null,track,'benchPiece '+(p.team?'b':'a')+(p.pos==='POR'?' gk':'')+(drag?.id===p.id?' inDrag':''));chip.dataset.id=p.id;chip.setAttribute('aria-label',p.name+' · banquillo');chip.title=p.name+' · '+LABEL[p.pos];node('div',p.num,chip,'disc');node('div',p.name,chip,'benchName');chip.ondblclick=()=>{side=t;outgoingId=null;openManager('changes')}}
+  for(const p of players){const chip=node('div',null,track,'benchPiece '+(p.team?'b':'a')+(p.pos==='POR'?' gk':'')+(drag?.id===p.id?' inDrag':''));chip.dataset.id=p.id;chip.setAttribute('aria-label',p.name+' · banquillo');chip.title=p.name+' · '+LABEL[p.pos];node('div',p.num,chip,'disc');node('div',p.name,chip,'benchName');}
   track.scrollLeft=scroll;
  }
 }
@@ -55,7 +55,7 @@ $('#board').addEventListener('pointermove',e=>{
  if(!drag)return;let p=point(e);
  if(drag.stroke){let s=drag.stroke;if(s.tool==='arrow')s.points[1]=p;else s.points.push(p);renderCourt();return}
  const item=drag.id==='ball'?state.ball:state.players.find(p=>p.id==drag.id);if(!item)return;
- drag.inBench=isBench(e);drag.moved=drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5;
+ drag.inBench=isBench(e);drag.moved=drag.moved||Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5;if(!drag.moved)return;
  if(drag.fromBench)dragGhost(e,item);
  if(!drag.inBench){if(state.mode==='half')item.half=p;else Object.assign(item,p)}
  renderPieces();document.querySelectorAll('.benchTeam').forEach(team=>team.classList.toggle('dropover',drag.inBench&&drag.id!=='ball'&&Number(team.dataset.bench)===item.team));
@@ -64,7 +64,8 @@ function finish(e){
  if(!drag)return;const current=drag;
  if(e?.type==='pointercancel'){const before=history.pop();if(before){const restored=JSON.parse(before);state=restored.state;strokes=restored.strokes}}
  else if(!current.stroke&&current.id!=='ball'&&current.moved){const p=state.players.find(p=>p.id==current.id);if(p){if(current.inBench)BoardLogic.benchPlayer(p);else BoardLogic.placeOnCourt(p,state.mode,e?point(e):coords(p))}}
- drag=null;$('#dragGhost')?.remove();document.querySelectorAll('.benchTeam').forEach(team=>team.classList.remove('dropover'));render();
+ drag=null;$('#dragGhost')?.remove();document.querySelectorAll('.benchTeam').forEach(team=>team.classList.remove('dropover'));if(current.moved||current.stroke||e?.type==='pointercancel')render();else persist();
+ if(!current.stroke&&!current.moved&&e?.type==='pointerup'&&current.id!=='ball'){const now=performance.now();if(lastTap.id===current.id&&now-lastTap.time<400){const p=state.players.find(p=>p.id==current.id);if(p){side=p.team;filter='all';outgoingId=p.active?p.id:null;openManager('changes')}lastTap={id:null,time:0}}else lastTap={id:current.id,time:now}}
 }
 $('#board').addEventListener('pointerup',finish);$('#board').addEventListener('pointercancel',finish);
 document.querySelectorAll('[data-scroll-bench]').forEach(button=>button.onclick=()=>{const track=$(Number(button.dataset.scrollBench)?'#benchCoral':'#benchWhite');track.scrollLeft=track.scrollLeft+track.clientWidth>=track.scrollWidth-3?0:track.scrollLeft+track.clientWidth*.8});
