@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
     private static final int IMPORT_FILE = 20, EXPORT_FILE = 21;
     private static final String ORIGIN = "appassets.androidplatform.net";
     private WebView web;
+    private WebUpdates updates;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingExport;
     private void immersive() {
@@ -32,6 +33,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
+        updates = new WebUpdates(this);
         web = new WebView(this);
         setContentView(web);
         web.setBackgroundColor(0xff101d22);
@@ -41,8 +43,13 @@ public class MainActivity extends Activity {
         web.getSettings().setAllowContentAccess(true);
         web.getSettings().setSupportZoom(false);
         web.addJavascriptInterface(new NativeBridge(), "AndroidApp");
-        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+        final WebViewAssetLoader.PathHandler handler=updates.activeRoot()==null?new WebViewAssetLoader.AssetsPathHandler(this):new WebViewAssetLoader.InternalStoragePathHandler(this,updates.activeRoot());
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder().addPathHandler("/assets/", handler).build();
+        updates.setListener(()->runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())web.evaluateJavascript("window.onPizarraUpdate&&window.onPizarraUpdate("+updates.info()+")",null);}));
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view,String url){
+                if(updates.isTrial())view.postDelayed(()->{if(!isDestroyed()&&updates.isTrial()){updates.rollback();Toast.makeText(MainActivity.this,"Se ha recuperado la pizarra anterior",Toast.LENGTH_LONG).show();recreate();}},12000);
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
                 WebResourceResponse response=loader.shouldInterceptRequest(uri);
@@ -69,8 +76,14 @@ public class MainActivity extends Activity {
         });
         if(saved!=null)pendingExport=saved.getString("pendingExport");
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+        updates.check();
     }
     private class NativeBridge {
+        @JavascriptInterface public String updateInfo(){return updates.info();}
+        @JavascriptInterface public void checkUpdates(){updates.check();}
+        @JavascriptInterface public void markReady(){updates.ready();}
+        @JavascriptInterface public void applyUpdate(){runOnUiThread(()->recreate());}
+        @JavascriptInterface public void downloadAndroidUpdate(){runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/vilakovich-stack/ESCRITURA-PIZARRA/releases/latest")));}catch(Exception ignored){}});}
         @JavascriptInterface public void exportTeams(String json) {
             if(json==null||json.length()>2000000)return;
             runOnUiThread(()->{
@@ -98,5 +111,5 @@ public class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();}
     @Override public void onBackPressed(){web.evaluateJavascript("(function(){var d=document.querySelector('dialog[open]');if(d){d.close();return true}if(document.querySelector('#app.focus')){document.querySelector('#app').classList.remove('focus');return true}return false})()",handled->{if(!"true".equals(handled))new android.app.AlertDialog.Builder(this).setMessage("¿Cerrar la pizarra? Tus equipos quedan guardados.").setPositiveButton("Cerrar",(dialog,which)->finish()).setNegativeButton("Seguir",null).show();});}
-    @Override protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("AndroidApp");web.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){if(updates!=null)updates.close();if(web!=null){web.removeJavascriptInterface("AndroidApp");web.destroy();}super.onDestroy();}
 }

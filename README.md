@@ -10,6 +10,14 @@ Descarga el archivo en la tablet y ábrelo para instalarlo. Android puede pedir 
 
 La descarga se genera en GitHub Actions al actualizar `main`. El APK personal está firmado con la clave de depuración conservada en la caché de Actions; no es una publicación de Google Play. Antes de actualizar, exporta una copia de tus equipos. Si la caché de firma desaparece, Android puede exigir desinstalar la versión anterior.
 
+## Actualizaciones automáticas
+
+Esta versión Android comprueba mejoras al abrirse con Internet. Descarga los recursos de la pizarra en segundo plano desde las publicaciones de este repositorio y verifica el tamaño y SHA-256 antes de guardarlos. Los archivos actuales no cambian durante una sesión: la mejora se activa en el siguiente inicio o desde **Actualizaciones → Aplicar y volver a abrir**. Se mantiene la misma dirección interna y el almacenamiento de equipos.
+
+Si el nuevo contenido no confirma un arranque correcto, se vuelve a la versión anterior. Si cambia la parte Android, puede ser necesario instalar un nuevo APK. El apartado **Actualizaciones** muestra la versión, el estado y permite buscar mejoras manualmente.
+
+GitHub Actions publica primero el APK y el paquete de recursos con nombre por versión; solo después publica `web-update.json`, que habilita la actualización para los dispositivos. Una actualización interrumpida no sustituye la copia que ya funciona. No hace falta mantener la tablet conectada para usar la pizarra.
+
 ## Uso
 
 - **Equipos y jugadores**: plantillas guardadas con dorsal y posición, importación y exportación JSON.
@@ -25,13 +33,14 @@ Los equipos quedan guardados en el dispositivo. Para llevarlos desde la web a la
 
 ## Desarrollo
 
-Los archivos web están en la raíz y se pueden servir con cualquier servidor estático. `android/` contiene la aplicación Android, que incorpora estos recursos al compilar y los sirve internamente con WebViewAssetLoader; no requiere servidor externo. La app no solicita acceso a Internet ni al almacenamiento general: importar y exportar usa el selector de documentos de Android.
+Los archivos web están en la raíz y se pueden servir con cualquier servidor estático. `android/` contiene la aplicación Android, que incorpora estos recursos al compilar y los sirve internamente con WebViewAssetLoader; no requiere servidor externo. La app usa Internet para comprobar y descargar mejoras; no envía equipos ni jugadores. No solicita acceso al almacenamiento general: importar y exportar usa el selector de documentos de Android.
 
 ```sh
 npm ci
 node --test tests/*.test.cjs
 # Con JDK 17, Android SDK 35 y Gradle 8.11.1:
-gradle -p android :app:assembleDebug
+node scripts/build-update.cjs
+gradle -p android :app:testDebugUnitTest :app:assembleDebug
 ```
 
 El lector local utiliza PDF.js 4.10.38 (Mozilla, Apache-2.0). `npm ci` copia la biblioteca y su licencia a `vendor/`; estos archivos se incluyen en el APK. No se descargan dependencias durante el uso de la app.

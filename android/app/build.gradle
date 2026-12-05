@@ -4,17 +4,19 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.vila.pizarra'
+        buildConfigField 'int', 'UPDATE_API', '1'
         minSdk 26
         targetSdk 35
         versionCode = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
         versionName = '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
     }
+    buildFeatures { buildConfig true }
     sourceSets { main { assets.srcDirs = ['src/main/assets'] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+dependencies { implementation 'androidx.webkit:webkit:1.12.1'; testImplementation 'junit:junit:4.13.2' }
 tasks.register('copyWebAssets', Copy) {
-    from(rootProject.projectDir.parentFile) { include 'index.html', 'app.js', 'core.js', 'import-core.js', 'import-ui.js', 'vendor/**', 'manifest.json', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png' }
+    from(rootProject.projectDir.parentFile) { include 'index.html', 'app.js', 'core.js', 'import-core.js', 'import-ui.js', 'update-ui.js', 'web-version.json', 'vendor/**', 'manifest.json', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png' }
     into 'src/main/assets'
 }
 tasks.named('preBuild').configure { dependsOn 'copyWebAssets' }
