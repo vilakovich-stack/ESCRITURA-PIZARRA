@@ -6,3 +6,6 @@ android/local.properties
 *.apk
 *.keystore
 .DS_Store
+
+node_modules/
+vendor/

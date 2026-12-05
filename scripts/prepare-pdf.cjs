@@ -1,0 +1,1 @@
+const fs=require('node:fs');fs.mkdirSync('vendor',{recursive:true});for(const name of ['pdf.min.mjs','pdf.worker.min.mjs'])fs.copyFileSync('node_modules/pdfjs-dist/legacy/build/'+name,'vendor/'+name);fs.copyFileSync('node_modules/pdfjs-dist/LICENSE','vendor/PDFJS-LICENSE.txt');

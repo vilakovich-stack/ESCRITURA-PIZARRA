@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
                 WebResourceResponse response=loader.shouldInterceptRequest(uri);
-                if(response!=null)return response;
+                if(response!=null){if(uri.getPath()!=null&&uri.getPath().endsWith(".mjs"))response.setMimeType("application/javascript");return response;}
                 return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"});
+                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/csv","text/comma-separated-values","application/pdf","text/plain","application/octet-stream"});
                 try { startActivityForResult(intent,IMPORT_FILE); } catch(Exception e) { fileCallback.onReceiveValue(null);fileCallback=null; }
                 return true;
             }

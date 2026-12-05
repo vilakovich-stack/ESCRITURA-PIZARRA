@@ -16,10 +16,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Preparar lector PDF sin conexión
+        run: npm ci --no-audit --no-fund
       - name: Verificar pizarra
         run: |
           node --check app.js
           node --check core.js
+          node --check import-core.js
+          node --check import-ui.js
           node --check sw.js
           node --test tests/*.test.cjs
       - uses: actions/setup-java@v4

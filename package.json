@@ -1,0 +1,13 @@
+{
+  "name": "pizarra-vila",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "prepare": "node scripts/prepare-pdf.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "dev": "node scripts/serve.cjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "4.10.38"
+  }
+}
